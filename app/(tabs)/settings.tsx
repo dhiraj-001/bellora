@@ -13,9 +13,11 @@ import Constants from 'expo-constants';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  BatteryCharging,
   Bell,
   ChevronRight,
   Clock,
+  ExternalLink,
   Moon,
   Send,
   ShieldAlert,
@@ -110,10 +112,22 @@ export default function SettingsScreen() {
   };
 
   const handleNotificationPermissionPress = async () => {
-    if (permissionState.granted) return;
+    if (permissionState.granted) {
+      await Linking.openSettings();
+      return;
+    }
     if (permissionState.canAskAgain) {
       await askNotificationPermission();
     } else {
+      await Linking.openSettings();
+    }
+  };
+
+  const handleBatteryOptimizationPress = async () => {
+    if (Platform.OS !== 'android') return;
+    try {
+      await Linking.sendIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS');
+    } catch {
       await Linking.openSettings();
     }
   };
@@ -257,7 +271,6 @@ export default function SettingsScreen() {
               />
 
               <TactilePressable
-                disabled={permissionState.granted}
                 onPress={() => void handleNotificationPermissionPress()}
                 scaleTo={0.985}
                 style={styles.row}
@@ -279,7 +292,7 @@ export default function SettingsScreen() {
                     </Text>
                     <Text style={[styles.rowSub, { color: theme.secondaryText }]}>
                       {permissionState.granted
-                        ? 'Allowed'
+                        ? 'Allowed · Tap to manage in system settings'
                         : 'Disabled · Tap to enable'}
                     </Text>
                   </View>
@@ -304,7 +317,9 @@ export default function SettingsScreen() {
                       Enable
                     </Text>
                   </View>
-                ) : null}
+                ) : (
+                  <ChevronRight size={18} color={theme.mutedText} />
+                )}
               </TactilePressable>
 
               {Platform.OS === 'android' && permissionState.exactAlarmSupported ? (
@@ -316,12 +331,7 @@ export default function SettingsScreen() {
                     ]}
                   />
                   <TactilePressable
-                    disabled={permissionState.exactAlarmGranted}
-                    onPress={() => {
-                      if (!permissionState.exactAlarmGranted) {
-                        setExactAlarmSheetOpen(true);
-                      }
-                    }}
+                    onPress={() => setExactAlarmSheetOpen(true)}
                     scaleTo={0.985}
                     style={styles.row}
                   >
@@ -373,7 +383,49 @@ export default function SettingsScreen() {
                           Review
                         </Text>
                       </View>
-                    ) : null}
+                    ) : (
+                      <ChevronRight size={18} color={theme.mutedText} />
+                    )}
+                  </TactilePressable>
+                </>
+              ) : null}
+
+              {Platform.OS === 'android' ? (
+                <>
+                  <View
+                    style={[
+                      styles.rowDivider,
+                      { backgroundColor: theme.glassBorder },
+                    ]}
+                  />
+                  <TactilePressable
+                    onPress={() => void handleBatteryOptimizationPress()}
+                    scaleTo={0.985}
+                    style={styles.row}
+                  >
+                    <View style={styles.rowLeft}>
+                      <View
+                        style={[styles.iconBadge, { backgroundColor: badgeBg }]}
+                      >
+                        <BatteryCharging
+                          size={18}
+                          color={theme.primaryAccent}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[styles.rowTitle, { color: theme.primaryText }]}
+                        >
+                          Battery Optimization
+                        </Text>
+                        <Text
+                          style={[styles.rowSub, { color: theme.secondaryText }]}
+                        >
+                          Allow unrestricted background delivery
+                        </Text>
+                      </View>
+                    </View>
+                    <ChevronRight size={18} color={theme.mutedText} />
                   </TactilePressable>
                 </>
               ) : null}
@@ -638,6 +690,27 @@ export default function SettingsScreen() {
                   Made with care by Dhiraj Gogoi.
                 </Text>
               </View>
+
+              <TactilePressable
+                onPress={() =>
+                  void Linking.openURL('https://my-portfolio-koew.vercel.app/')
+                }
+                scaleTo={0.97}
+                style={[
+                  styles.portfolioBtn,
+                  {
+                    borderColor: theme.glassBorder,
+                    backgroundColor: theme.inputBackground,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.portfolioText, { color: theme.primaryAccent }]}
+                >
+                  Visit Portfolio
+                </Text>
+                <ExternalLink size={14} color={theme.primaryAccent} />
+              </TactilePressable>
             </GlassCard>
           </Animated.View>
         </ScrollView>
@@ -840,6 +913,20 @@ const styles = StyleSheet.create({
   },
   creditText: {
     fontFamily: 'Inter_500Medium',
+    fontSize: 13,
+  },
+  portfolioBtn: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  portfolioText: {
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 13,
   },
   explainText: {
