@@ -2,7 +2,9 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { SOUND_MAP } from '../constants/sounds';
 import { reminderRepository } from '../database/reminderRepository';
+import { settingsRepository } from '../database/settingsRepository';
 import { Reminder, SoundId } from '../types/reminder';
+import { toLocalDateKey } from '../utils/dateUtils';
 import { getUpcomingOccurrences } from '../utils/recurrenceUtils';
 import { combineDateAndTime, parseTimeString } from '../utils/timeUtils';
 import { ensureNotificationChannels, getChannelIdForSound } from './notificationChannels';
@@ -60,11 +62,121 @@ export async function cancelReminderNotifications(
   await reminderRepository.deleteScheduledNotificationsForReminder(reminderId, includeSnoozes);
 }
 
+const FOLLOWUP_SLOT_SUFFIX = '::followup';
+const FOLLOWUP_INTERVAL_MINUTES = 2;
+const FOLLOWUP_COUNT = 5;
+
+export function getFollowUpSlotKey(slotTime: string): string {
+  return `${slotTime}${FOLLOWUP_SLOT_SUFFIX}`;
+}
+
+export async function cancelFollowUpNags(
+  reminderId: string,
+  slotTime: string
+): Promise<void> {
+  const followUpSlot = getFollowUpSlotKey(slotTime);
+  if (Platform.OS === 'web') {
+    await reminderRepository.deleteScheduledNotificationsBySlot(reminderId, followUpSlot);
+    return;
+  }
+
+  const records = await reminderRepository.getScheduledNotifications(reminderId);
+  for (const rec of records) {
+    if (rec.slotTime !== followUpSlot) continue;
+    try {
+      await Notifications.cancelScheduledNotificationAsync(rec.notificationId);
+    } catch {
+      // Ignore if already fired or dismissed
+    }
+  }
+  await reminderRepository.deleteScheduledNotificationsBySlot(reminderId, followUpSlot);
+}
+
+export async function scheduleFollowUpNagsForOccurrence(
+  reminder: Reminder,
+  baseDateTime: Date,
+  slotTime: string
+): Promise<void> {
+  if (Platform.OS === 'web' || !reminder.enabled) return;
+
+  const settings = await settingsRepository.getAll();
+  if (!settings.nagUntilDone) return;
+
+  const dateKey = toLocalDateKey(baseDateTime);
+  const history = await reminderRepository.getHistoryForDate(dateKey);
+  const alreadyCompleted = history.some(
+    (h) =>
+      h.reminderId === reminder.id &&
+      h.occurrenceTime === slotTime &&
+      h.status === 'completed'
+  );
+  if (alreadyCompleted) return;
+
+  await cancelFollowUpNags(reminder.id, slotTime);
+
+  const permState = await getNotificationPermissionState();
+  if (!permState.granted) return;
+
+  const delivery: Notifications.NotificationDelivery =
+    Platform.OS === 'android' && permState.exactAlarmGranted
+      ? 'alarmClock'
+      : 'bestEffort';
+
+  const channelId = getChannelIdForSound(reminder.soundId);
+  const sound = resolveNotificationSound(reminder.soundId);
+  const categoryIdentifier = getCategoryIdentifier(reminder);
+  const followUpSlot = getFollowUpSlotKey(slotTime);
+  const nowMs = Date.now();
+
+  for (let i = 1; i <= FOLLOWUP_COUNT; i++) {
+    const fireDate = new Date(
+      baseDateTime.getTime() + i * FOLLOWUP_INTERVAL_MINUTES * 60 * 1000
+    );
+    if (fireDate.getTime() <= nowMs) continue;
+
+    const id = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `${reminder.title} (Follow-up)`,
+        body:
+          reminder.category === 'medicine'
+            ? `Reminder still pending — tap Taken when you've had your ${reminder.title}.`
+            : `Reminder still pending — tap Done when finished.`,
+        sound: Platform.OS === 'ios' ? sound : undefined,
+        sticky: true,
+        autoDismiss: false,
+        categoryIdentifier,
+        data: {
+          reminderId: reminder.id,
+          category: reminder.category,
+          slotTime,
+          occurrenceDate: dateKey,
+          isFollowUp: true,
+        },
+        ...(Platform.OS === 'android' ? { channelId } : {}),
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: fireDate,
+        channelId,
+        delivery,
+      },
+    });
+
+    await reminderRepository.addScheduledNotification(
+      reminder.id,
+      id,
+      followUpSlot,
+      true,
+      fireDate.toISOString()
+    );
+  }
+}
+
 export async function scheduleReminderNotifications(
   reminder: Reminder
 ): Promise<ScheduleResult> {
-  // Always cancel existing non-snooze notifications first to prevent duplicates
-  await cancelReminderNotifications(reminder.id, false);
+  // Always cancel existing notifications (including stale follow-ups) first to prevent duplicates
+  await cancelReminderNotifications(reminder.id, true);
 
   if (!reminder.enabled) {
     return {
@@ -117,6 +229,8 @@ export async function scheduleReminderNotifications(
       title: reminder.title,
       body,
       sound: Platform.OS === 'ios' ? sound : undefined,
+      sticky: true,
+      autoDismiss: false,
       categoryIdentifier,
       data: {
         reminderId: reminder.id,
@@ -261,6 +375,16 @@ export async function scheduleReminderNotifications(
       }
     }
 
+    // Schedule 2-minute follow-up nudges for the next upcoming occurrence until marked Done/Taken
+    const nextOcc = getUpcomingOccurrences(reminder, 1, now)[0];
+    if (nextOcc) {
+      await scheduleFollowUpNagsForOccurrence(
+        reminder,
+        nextOcc.dateTime,
+        nextOcc.time
+      );
+    }
+
     return {
       scheduledCount,
       usedExactDelivery: delivery === 'alarmClock',
@@ -302,6 +426,8 @@ export async function scheduleSnoozeNotification(
       title: `${reminder.title} (Snoozed)`,
       body: buildNotificationBody(reminder),
       sound: Platform.OS === 'ios' ? sound : undefined,
+      sticky: true,
+      autoDismiss: false,
       categoryIdentifier: getCategoryIdentifier(reminder),
       data: {
         reminderId: reminder.id,

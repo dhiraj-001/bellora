@@ -1,6 +1,9 @@
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { reminderRepository } from '../database/reminderRepository';
 import { settingsRepository } from '../database/settingsRepository';
 import {
+  cancelFollowUpNags,
   cancelReminderNotifications,
   scheduleReminderNotifications,
   scheduleSnoozeNotification,
@@ -80,6 +83,26 @@ export const reminderService = {
       'completed',
       null
     );
+    await cancelFollowUpNags(reminderId, occurrenceTime);
+
+    if (Platform.OS !== 'web') {
+      try {
+        const presented = await Notifications.getPresentedNotificationsAsync();
+        for (const item of presented) {
+          const data = item.request.content.data as
+            | { reminderId?: string; slotTime?: string }
+            | undefined;
+          if (
+            data?.reminderId === reminderId &&
+            (!data?.slotTime || data.slotTime === occurrenceTime)
+          ) {
+            await Notifications.dismissNotificationAsync(item.request.identifier);
+          }
+        }
+      } catch {
+        // Ignore dismissal errors
+      }
+    }
   },
 
   async markOccurrencePending(
@@ -96,6 +119,7 @@ export const reminderService = {
     occurrenceTime: string,
     customMinutes?: number
   ): Promise<Date | null> {
+    await cancelFollowUpNags(reminder.id, occurrenceTime);
     const settings = await settingsRepository.getAll();
     const minutes = customMinutes ?? settings.defaultSnoozeMinutes;
     const snoozedUntil = await scheduleSnoozeNotification(reminder, occurrenceTime, minutes);

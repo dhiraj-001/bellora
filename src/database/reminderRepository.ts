@@ -373,5 +373,16 @@ export const reminderRepository = {
       );
     }
   },
+
+  async deleteScheduledNotificationsBySlot(
+    reminderId: string,
+    slotTime: string
+  ): Promise<void> {
+    const db = await getDatabase();
+    await db.runAsync(
+      'DELETE FROM scheduled_notifications WHERE reminder_id = ? AND slot_time = ?;',
+      [reminderId, slotTime]
+    );
+  },
 };
 

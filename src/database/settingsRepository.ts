@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   themeMode: 'light',
   timeFormat: '12h',
   defaultSnoozeMinutes: 10,
+  nagUntilDone: true,
 };
 
 export const settingsRepository = {
@@ -35,6 +36,10 @@ export const settingsRepository = {
       themeMode: (map.get('themeMode') as ThemeMode) || DEFAULT_SETTINGS.themeMode,
       timeFormat: (map.get('timeFormat') as TimeFormat) || DEFAULT_SETTINGS.timeFormat,
       defaultSnoozeMinutes: validSnooze,
+      nagUntilDone:
+        map.has('nagUntilDone')
+          ? map.get('nagUntilDone') === 'true'
+          : DEFAULT_SETTINGS.nagUntilDone,
     };
   },
 

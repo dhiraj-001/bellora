@@ -3,7 +3,10 @@ import * as Notifications from 'expo-notifications';
 import { reminderRepository } from '../database/reminderRepository';
 import { settingsRepository } from '../database/settingsRepository';
 import { toLocalDateKey } from '../utils/dateUtils';
-import { scheduleSnoozeNotification } from './notificationScheduler';
+import {
+  cancelFollowUpNags,
+  scheduleSnoozeNotification,
+} from './notificationScheduler';
 
 export const ACTION_DONE = 'BELLORA_DONE';
 export const ACTION_TAKEN = 'BELLORA_TAKEN';
@@ -60,10 +63,17 @@ export async function handleNotificationResponse(
 
   if (actionId === ACTION_DONE || actionId === ACTION_TAKEN) {
     await reminderRepository.upsertHistory(reminderId, dateKey, slotTime, 'completed', null);
+    await cancelFollowUpNags(reminderId, slotTime);
+    try {
+      await Notifications.dismissNotificationAsync(response.notification.request.identifier);
+    } catch {
+      // Ignore if already dismissed
+    }
     return { action: 'completed', reminderId };
   }
 
   if (actionId === ACTION_SNOOZE) {
+    await cancelFollowUpNags(reminderId, slotTime);
     const reminder = await reminderRepository.getById(reminderId);
     if (reminder) {
       const settings = await settingsRepository.getAll();
@@ -79,6 +89,11 @@ export async function handleNotificationResponse(
         'snoozed',
         snoozedUntil ? snoozedUntil.toISOString() : null
       );
+    }
+    try {
+      await Notifications.dismissNotificationAsync(response.notification.request.identifier);
+    } catch {
+      // Ignore if already dismissed
     }
     return { action: 'snoozed', reminderId };
   }

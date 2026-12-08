@@ -434,6 +434,35 @@ export default function SettingsScreen() {
                 style={[styles.rowDivider, { backgroundColor: theme.glassBorder }]}
               />
 
+              <View style={styles.row}>
+                <View style={styles.rowLeft}>
+                  <View style={[styles.iconBadge, { backgroundColor: badgeBg }]}>
+                    <Clock size={18} color={theme.primaryAccent} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: theme.primaryText }]}>
+                      Follow-up Every 2 Min
+                    </Text>
+                    <Text style={[styles.rowSub, { color: theme.secondaryText }]}>
+                      Re-alert every 2 minutes until marked Done
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={settings.nagUntilDone}
+                  onValueChange={(val) => void updateSetting('nagUntilDone', val)}
+                  trackColor={{
+                    false: theme.inputBackground,
+                    true: theme.primaryAccent,
+                  }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <View
+                style={[styles.rowDivider, { backgroundColor: theme.glassBorder }]}
+              />
+
               <TactilePressable
                 onPress={() => void handleTestNotification()}
                 scaleTo={0.985}

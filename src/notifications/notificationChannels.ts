@@ -74,5 +74,5 @@ export async function ensureNotificationChannels(): Promise<void> {
 
 export function getChannelIdForSound(soundId: SoundId): string {
   const found = SOUNDS.find((s) => s.id === soundId);
-  return found ? found.androidChannelId : 'bellora_default';
+  return found ? found.androidChannelId : 'puwali_default_v2';
 }

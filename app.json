@@ -33,6 +33,7 @@
       "bundler": "metro"
     },
     "plugins": [
+      "./plugins/withKeepRawSounds",
       "expo-router",
       "expo-sqlite",
       "expo-font",

@@ -124,5 +124,6 @@ export interface AppSettings {
   themeMode: ThemeMode;
   timeFormat: TimeFormat;
   defaultSnoozeMinutes: SnoozeDuration;
+  nagUntilDone: boolean;
 }
 
