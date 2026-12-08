@@ -1,17 +1,27 @@
 {
   "expo": {
-    "name": "bellora",
-    "slug": "bellora",
+    "name": "Puwali",
+    "slug": "puwali",
     "version": "1.0.0",
     "orientation": "portrait",
+    "scheme": "puwali",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0B1020",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.dhirajgogoi.puwali"
     },
     "android": {
+      "package": "com.dhirajgogoi.puwali",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE"
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0B1020",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -19,7 +29,40 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-font",
+      "expo-audio",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B1020"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#A78BFA",
+          "sounds": [
+            "./assets/sounds/soft_bell.wav",
+            "./assets/sounds/gentle_chime.wav",
+            "./assets/sounds/morning_harp.wav",
+            "./assets/sounds/crystal_drop.wav",
+            "./assets/sounds/warm_marimba.wav",
+            "./assets/sounds/zen_gong.wav",
+            "./assets/sounds/digital_alert.wav",
+            "./assets/sounds/classic_bell.wav"
+          ]
+        }
+      ]
+    ]
   }
 }
